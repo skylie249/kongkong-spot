@@ -371,10 +371,21 @@ function drawScene(c,L,side){drawBg(c,L.T,L.seed);for(const o of side==='R'?L.ri
 const $=id=>document.getElementById(id);
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const SAVE=LS.get('kongSpot.save',null)||{};
+// 새 버전이 나와도 기록은 이 기기(localStorage)에 그대로 남아요.
+// 다만 단계 그림이나 틀린 곳이 바뀌는 업데이트라면, 옛 기록이 맞지 않으니 기록만 처음부터 시작해요.
+// 판단은 자동: 여러 단계의 틀린 곳 위치·종류로 만든 '단계 지문'이 저장된 지문과 다르면 초기화.
+// 그림은 그대로인데 일부러 기록을 지우고 싶을 때만 SAVE_EPOCH를 올려요.
+const SAVE_EPOCH=1;
+function levelPrint(){let h=2166136261,str=NST+'|'+SAVE_EPOCH;for(let n=0;n<NST;n+=7){const L=genLevel(n);str+='|'+n+':'+L.diffs.map(d=>d.t+Math.round(d.x)+','+Math.round(d.y)).join(';')}
+ for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+const PRINT=levelPrint();let saveReset=false;
+if(SAVE.print&&SAVE.print!==PRINT){const had=Array.isArray(SAVE.stars)&&SAVE.stars.some(x=>x>0);for(const k of Object.keys(SAVE))delete SAVE[k];saveReset=had}
+SAVE.print=PRINT;// 지문이 없던 첫 버전 기록은 그림이 같으므로 그대로 이어가요
 if(!Array.isArray(SAVE.stars)||SAVE.stars.length!==NST)SAVE.stars=new Array(NST).fill(0);
 if(!SAVE.best||typeof SAVE.best!=='object')SAVE.best={};
 const OPT={music:LS.get('kongSpot.music',true)!==false,sound:LS.get('kongSpot.sound',true)!==false};
 const saveAll=()=>LS.set('kongSpot.save',SAVE);
+saveAll();
 // 콩콩펫런에서 지어 준 이름과 진화 모습을 가져와요 (같은 주소에서 열 때)
 const GR_NAMES=LS.get('geckoRun.names',{})||{},GR_CTOP=LS.get('geckoRun.ctop',{})||{},GR_FORM=LS.get('geckoRun.form',{})||{};
 const BASE_NAME={crested:'크레스티드 게코',leopard:'레오파드 게코',fattail:'펫테일 게코',cat:'고양이',dog:'강아지',snake:'꼬마 뱀'};
@@ -502,7 +513,7 @@ function open(k){$('o-'+k).classList.add('on')}
 function go(name){pauseTimer();closeAll();open(name);if(name==='home'){theme(0);music('home');renderHome()}if(name==='chap'){music('home');renderChap()}if(name==='stage')renderStages()}
 document.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{sfx.tap();go(b.dataset.back)});
 function nextPlayable(){for(let n=0;n<NST;n++)if(!SAVE.stars[n]&&unlocked(n))return n;return SAVE.last||0}
-function renderHome(){const n=nextPlayable(),t=totalStars();$('hPlay').textContent=t?`이어하기 (${Math.floor(n/PER)+1}-${n%PER+1})`:'놀이 시작';$('hNote').textContent=t?`모은 별 ${t} / ${NST*3}`:'';homeArt();setTexts()}
+function renderHome(){const n=nextPlayable(),t=totalStars();$('hPlay').textContent=t?`이어하기 (${Math.floor(n/PER)+1}-${n%PER+1})`:'놀이 시작';$('hNote').textContent=saveReset?'새 버전에서 단계 그림이 바뀌어서 기록을 처음부터 다시 시작해요.':t?`모은 별 ${t} / ${NST*3}`:'';homeArt();setTexts()}
 let hraf=0;function homeArt(){cancelAnimationFrame(hraf);const c=$('homeArt'),r=c.getBoundingClientRect(),d=Math.min(2.5,devicePixelRatio||1);if(!r.width)return;c.width=r.width*d;c.height=r.height*d;const x=c.getContext('2d'),t0=performance.now();
  (function f(){if(!$('o-home').classList.contains('on'))return;const t=(performance.now()-t0)/1000;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);const s=c.height/110;x.setTransform(s,0,0,s,0,0);const w=c.width/s,gap=Math.min(118,w/6.3);
   // 돋보기 들고 줄 선 친구들
